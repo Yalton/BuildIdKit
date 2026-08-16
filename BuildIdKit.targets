@@ -1,0 +1,74 @@
+<Project>
+  <!-- BuildIdKit.targets — ported from sundering.csproj's EmbedGitBuildId target.
+
+       Consuming .csproj imports this with one line:
+         <Import Project="addons/BuildIdKit/BuildIdKit.targets" />
+
+       Stamps the current git commit (HEAD) into a generated source file
+       (GitBuildStamp.g.cs) BEFORE compile, so BuildInfo.Hash is a genuine
+       COMPILE INPUT rather than something computed at runtime. Regenerated
+       exactly when HEAD moves or the tree's dirty-state flips (WriteOnlyWhenDifferent
+       below), so an editor (Debug) build and an export (Release) build of the SAME
+       commit always carry the same hash — this is the whole point of the module (see
+       BuildInfo.cs doc comment: Godot 4 dispatches RPCs by a class's [Rpc] method
+       table, so a hash mismatch between peers silently misroutes or drops that
+       class's RPCs).
+
+       Dirty-tree marker: a build from a tree whose TRACKED files differ from HEAD
+       gets "-dirty" appended to the hash, so an editor run on uncommitted changes
+       can't silently claim HEAD's (clean) identity. Untracked files do NOT count as
+       dirty — CI/export commonly creates build/ output dirs inside the checkout
+       before exporting, and stray untracked files must not poison the stamp.
+
+       NO-GIT FALLBACK: every git Exec below has IgnoreExitCode="true", and the
+       PropertyGroup below falls back to "nogit" whenever the exit code is nonzero
+       or the output is empty. This target intentionally does NOT fail the build
+       when there is no .git directory (source tarball, CI export without history,
+       etc.) — an unknown build id is preferable to a broken build.
+
+       Generated file lands in $(IntermediateOutputPath) (obj/…), never in the
+       module folder or a host source tree — a build must not dirty the source
+       tree it runs in. -->
+  <Target Name="EmbedGitBuildId" BeforeTargets="BeforeCompile;CoreCompile">
+    <Exec Command="git rev-parse HEAD"
+          ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low"
+          WorkingDirectory="$(MSBuildProjectDirectory)">
+      <Output TaskParameter="ConsoleOutput" PropertyName="GitBuildId" />
+      <Output TaskParameter="ExitCode" PropertyName="GitBuildIdExitCode" />
+    </Exec>
+    <!-- Refresh cached stat info first so touched-but-identical files don't read as dirty, then
+         compare tracked files (index + working tree) against HEAD. diff-index exit 1 = dirty. -->
+    <Exec Command="git update-index -q --refresh"
+          IgnoreExitCode="true" StandardOutputImportance="low"
+          WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <Exec Command="git diff-index --quiet HEAD --"
+          IgnoreExitCode="true" StandardOutputImportance="low"
+          WorkingDirectory="$(MSBuildProjectDirectory)">
+      <Output TaskParameter="ExitCode" PropertyName="GitTreeDirtyExitCode" />
+    </Exec>
+    <!-- HEAD committer date (ISO-8601). Deliberately the COMMIT date, not DateTime.Now: it changes
+         exactly when HEAD moves, so the generated stamp still satisfies WriteOnlyWhenDifferent
+         (below) and the game assembly is NOT relinked on every incremental build.
+         %25cI = literal "%cI" (MSBuild unescapes %XX hex). -->
+    <Exec Command="git show -s --format=%25cI HEAD"
+          ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low"
+          WorkingDirectory="$(MSBuildProjectDirectory)">
+      <Output TaskParameter="ConsoleOutput" PropertyName="GitBuildTime" />
+      <Output TaskParameter="ExitCode" PropertyName="GitBuildTimeExitCode" />
+    </Exec>
+    <PropertyGroup>
+      <GitBuildId Condition="'$(GitBuildIdExitCode)' != '0' Or '$(GitBuildId)' == ''">nogit</GitBuildId>
+      <!-- Append the dirty marker only to a real hash (never to "nogit"), and only on diff-index
+           exit code 1 (differences found) — any other nonzero exit is a git failure, not dirt. -->
+      <GitBuildId Condition="'$(GitBuildId)' != 'nogit' And '$(GitTreeDirtyExitCode)' == '1'">$(GitBuildId)-dirty</GitBuildId>
+      <GitBuildTime Condition="'$(GitBuildTimeExitCode)' != '0' Or '$(GitBuildTime)' == ''">unknown</GitBuildTime>
+      <_GitBuildStampFile>$(IntermediateOutputPath)GitBuildStamp.g.cs</_GitBuildStampFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <Compile Include="$(_GitBuildStampFile)" />
+    </ItemGroup>
+    <!-- Single line of C#; %3B = literal ';' (WriteLinesToFile splits its Lines list on ';'). -->
+    <WriteLinesToFile File="$(_GitBuildStampFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+      Lines="// &lt;auto-generated/&gt; EmbedGitBuildId (BuildIdKit.targets) — regenerated when HEAD moves or tracked-file dirt flips.%0Anamespace BuildIdKit { internal static class GitBuildStamp { internal const string Hash = &quot;$(GitBuildId)&quot;%3B internal const string BuildTime = &quot;$(GitBuildTime)&quot;%3B } }" />
+  </Target>
+</Project>
