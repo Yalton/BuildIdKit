@@ -73,11 +73,10 @@ public static class BuildInfo
     }
 
     /// <summary>
-    /// Human-readable multi-line readout for the build-debug overlay:
-    /// version, short commit, and build date/time.
+    /// Human-readable single-line readout — version, short commit, and build date/time — for a
+    /// host-side debug overlay or log line to display. This module does not ship such an overlay
+    /// (see README "Porting caveats").
     /// </summary>
-    // Single line (a two-line stamp cost real composition space in the original host's overlay
-    // corner; kept as one dim strip here too, though this module ships no overlay of its own).
     public static string BuildDetail { get; } =
         $"{Version}  •  {ShortHash}  •  {BuildTime}";
 
@@ -94,7 +93,7 @@ public static class BuildInfo
     private static string ResolveVersion()
     {
         // Project version from ProjectSettings — composed at runtime so a version bump in
-        // project.godot needs no csproj edit (same idiom as LogUploader/MainMenuConsole).
+        // project.godot needs no csproj edit.
         string version = ProjectSettings.GetSetting("application/config/version", "0.0.0").AsString();
         if (string.IsNullOrEmpty(version)) version = "0.0.0";
         return version;
