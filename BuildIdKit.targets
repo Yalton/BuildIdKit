@@ -32,6 +32,7 @@
   <Target Name="EmbedGitBuildId" BeforeTargets="BeforeCompile;CoreCompile">
     <Exec Command="git rev-parse HEAD"
           ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low"
+          StandardErrorImportance="low"
           WorkingDirectory="$(MSBuildProjectDirectory)">
       <Output TaskParameter="ConsoleOutput" PropertyName="GitBuildId" />
       <Output TaskParameter="ExitCode" PropertyName="GitBuildIdExitCode" />
@@ -40,9 +41,11 @@
          compare tracked files (index + working tree) against HEAD. diff-index exit 1 = dirty. -->
     <Exec Command="git update-index -q --refresh"
           IgnoreExitCode="true" StandardOutputImportance="low"
+          StandardErrorImportance="low"
           WorkingDirectory="$(MSBuildProjectDirectory)" />
     <Exec Command="git diff-index --quiet HEAD --"
           IgnoreExitCode="true" StandardOutputImportance="low"
+          StandardErrorImportance="low"
           WorkingDirectory="$(MSBuildProjectDirectory)">
       <Output TaskParameter="ExitCode" PropertyName="GitTreeDirtyExitCode" />
     </Exec>
@@ -52,6 +55,7 @@
          %25cI = literal "%cI" (MSBuild unescapes %XX hex). -->
     <Exec Command="git show -s --format=%25cI HEAD"
           ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low"
+          StandardErrorImportance="low"
           WorkingDirectory="$(MSBuildProjectDirectory)">
       <Output TaskParameter="ConsoleOutput" PropertyName="GitBuildTime" />
       <Output TaskParameter="ExitCode" PropertyName="GitBuildTimeExitCode" />
