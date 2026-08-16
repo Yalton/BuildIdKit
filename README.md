@@ -24,6 +24,24 @@ any logging API — it only reads `ProjectSettings` and the generated
 `GitBuildStamp` constants. Shipping a shim nothing calls would be dead
 code.
 
+## Install
+
+The repository is private, so whoever installs it needs access to
+`repo.billbert.co`.
+
+As a submodule, if you want `git pull` to bring updates:
+
+```bash
+git submodule add git@repo.billbert.co:yalt/BuildIdKit.git addons/BuildIdKit
+```
+
+Or copy the folder into `res://addons/BuildIdKit/`. There is no build step and no
+dependencies, so a plain copy works exactly as well and is easier to edit in
+place — which the porting caveats below assume you may want to.
+
+If you already committed the folder inline, `git rm -r --cached addons/BuildIdKit`
+first; `git submodule add` refuses a path that is already in the index.
+
 ## Setup
 
 This is the only module in the library with a build-system step — dropping
