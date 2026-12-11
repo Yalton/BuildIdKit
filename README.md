@@ -19,35 +19,57 @@ cost a real playtest ghost — "grenades never detonate" (2026-07-15).
 | `BuildInfo.cs` | `public static class BuildInfo` — `Version`, `Hash`, `ShortHash`, `BuildTime`, `BuildId`, `BuildDetail`, `CompatKey(string)`, `Shorten(string)`. |
 | `BuildIdKit.targets` | MSBuild target `EmbedGitBuildId` — generates `GitBuildStamp.g.cs` (namespace `BuildIdKit`, `internal static class GitBuildStamp { Hash, BuildTime }`) into `$(IntermediateOutputPath)` (`obj/…`) before compile. |
 
-No `Log.cs` shim ships with this module. `BuildInfo.cs` never calls into
-any logging API — it only reads `ProjectSettings` and the generated
-`GitBuildStamp` constants. Shipping a shim nothing calls would be dead
-code.
+No `Log.cs` shim ships with this module. `BuildInfo.cs` prints only the
+one-time `[BuildIdKit] live` marker; otherwise it reads `ProjectSettings`
+and the generated `GitBuildStamp` constants.
 
 ## Install
 
-The repository is private, so whoever installs it needs access to
-`repo.billbert.co`.
-
-As a submodule, if you want `git pull` to bring updates:
-
 ```bash
-git submodule add git@repo.billbert.co:yalt/BuildIdKit.git addons/BuildIdKit
+git submodule add git@repo.billbert.co:artifactory/BuildIdKit.git addons/BuildIdKit
 ```
 
-Or copy the folder into `res://addons/BuildIdKit/`. There is no build step and no
-dependencies, so a plain copy works exactly as well and is easier to edit in
-place — which the porting caveats below assume you may want to.
+Submodule only: do not copy or edit the kit's files. If you already committed the
+folder inline, `git rm -r --cached addons/BuildIdKit` first; `git submodule add`
+refuses a path that is already in the index.
 
-If you already committed the folder inline, `git rm -r --cached addons/BuildIdKit`
-first; `git submodule add` refuses a path that is already in the index.
+## Wiring
+
+One setup step: import the targets file from your game's `.csproj`, inside
+`<Project>`:
+
+```xml
+<Import Project="addons/BuildIdKit/BuildIdKit.targets" />
+```
+
+Without it `GitBuildStamp` does not exist and the build fails. There is no
+autoload. Read the build identity wherever your handshake or log header runs:
+
+```csharp
+using Godot;
+using BuildIdKit;
+
+public partial class Main : Node
+{
+    public override void _Ready()
+    {
+        GD.Print($"build {BuildInfo.BuildId}");   // first use prints "[BuildIdKit] live"
+        string peerId = BuildInfo.BuildId;         // in a real game: the id the peer sent you
+        bool compatible = BuildInfo.CompatKey(peerId) == BuildInfo.CompatKey(BuildInfo.BuildId);
+        GD.Print(compatible ? "peer compatible" : $"peer runs {BuildInfo.Shorten(peerId)}");
+    }
+}
+```
+
+Running the game prints `[BuildIdKit] live` once, on the first use of
+`BuildInfo`.
 
 ## Setup
 
 This is the only module in the library with a build-system step — dropping
 the folder into `addons/` is not enough on its own.
 
-1. Copy/clone this folder to `res://addons/BuildIdKit/`.
+1. Install the submodule (see Install).
 2. **Import the targets file from your consuming `.csproj`:**
    ```xml
    <Import Project="addons/BuildIdKit/BuildIdKit.targets" />

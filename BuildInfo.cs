@@ -21,6 +21,9 @@ namespace BuildIdKit;
 /// </summary>
 public static class BuildInfo
 {
+    // Runs on the first use of BuildInfo, after the property initializers below.
+    static BuildInfo() => GD.Print("[BuildIdKit] live");
+
     /// <summary>Project version from ProjectSettings (application/config/version), e.g. "0.09".</summary>
     public static string Version { get; } = ResolveVersion();
 

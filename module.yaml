@@ -1,0 +1,20 @@
+name: BuildIdKit
+ecosystem: godot-csharp
+version: 0.1.0
+summary: "Compile-time build id (version + git hash) for a multiplayer compatibility handshake."
+replaces:
+  - "a hand-bumped protocol version number for multiplayer"
+  - "embedding the git commit hash into a Godot C# build"
+  - "checking that two peers run the same build"
+  - "showing the build version and hash in a debug overlay or log"
+install: "git submodule add git@repo.billbert.co:artifactory/BuildIdKit.git addons/BuildIdKit"
+setup:
+  - "<game>.csproj inside <Project>: <Import Project=\"addons/BuildIdKit/BuildIdKit.targets\" />"
+entry:
+  - "BuildInfo.BuildId"
+  - "BuildInfo.CompatKey"
+  - "BuildInfo.Shorten"
+liveness: "[BuildIdKit] live"
+docs: README.md
+example: README.md#wiring
+test: "godot --headless --path ../BuildIdKit.demo -- --smoke"
