@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/checkout@v4
+      - name: Compile kit against Godot.NET.Sdk 4.6.0 (smoke check; no test suite in repo)
+        run: |
+          set -eu
+          WORK="$(mktemp -d)"
+          cp ./*.cs BuildIdKit.targets "$WORK/"
+          cat > "$WORK/smoke.csproj" <<'PROJ'
+          <Project Sdk="Godot.NET.Sdk/4.6.0">
+            <PropertyGroup>
+              <TargetFramework>net8.0</TargetFramework>
+              <EnableDynamicLoading>true</EnableDynamicLoading>
+            </PropertyGroup>
+            <Import Project="BuildIdKit.targets" />
+          </Project>
+          PROJ
+          dotnet build "$WORK/smoke.csproj" --verbosity minimal
